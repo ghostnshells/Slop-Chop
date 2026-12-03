@@ -5,6 +5,7 @@ import { listModel } from "./lib/lists";
 import type { Dataset } from "./lib/types";
 import { validateDataset } from "./schema/validate";
 import { AccountTable } from "./components/AccountTable";
+import { AvatarScatter } from "./components/AvatarScatter";
 import { ListSizeChart } from "./components/ListSizeChart";
 
 export function App({ raw = rawDefault }: { raw?: unknown }) {
@@ -104,7 +105,7 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
           </div>
         </section>
 
-        <div className="split" id="size">
+        <div className="split split-charts" id="size">
           <section className="panel" aria-labelledby="size-heading">
             <div className="panel-head">
               <h2 id="size-heading">List size</h2>
@@ -112,11 +113,19 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
             </div>
             <ListSizeChart allPoints={model.allPoints} aiPoints={model.aiPoints} />
           </section>
-          <section className="panel" aria-labelledby="top-heading">
+          <section className="panel" aria-labelledby="scatter-heading">
             <div className="panel-head">
-              <h2 id="top-heading">Highest AI flags</h2>
+              <h2 id="scatter-heading">Sampled replies</h2>
+              <p className="panel-note">Pictures from public profiles</p>
             </div>
-            <ol className="rank-chart">
+            <AvatarScatter accounts={model.accounts} />
+          </section>
+        </div>
+        <section className="panel" aria-labelledby="top-heading">
+          <div className="panel-head">
+            <h2 id="top-heading">Highest AI flags</h2>
+          </div>
+          <ol className="rank-chart">
               {top.map((account, index) => (
                 <li key={account.handle} className="rank-row">
                   <span className="rank-n">{index + 1}</span>
@@ -133,9 +142,8 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
                   <span className="rank-value">{formatCount(account.aiFlags ?? 0)}</span>
                 </li>
               ))}
-            </ol>
-          </section>
-        </div>
+          </ol>
+        </section>
 
         <section className="panel" id="changes" aria-labelledby="changes-heading">
           <div className="panel-head">
@@ -161,7 +169,7 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
           <div className="panel-head">
             <h2 id="accounts-heading">Accounts in the named file</h2>
             <p className="panel-note">
-              <a href={model.url}>Clankwall AI-flagged feed</a>
+              <a href={model.url}>Full public feed</a>
             </p>
           </div>
           <AccountTable accounts={model.accounts} />
@@ -176,17 +184,19 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
               <li>{model.description}</li>
               {model.flagRule ? <li>{model.flagRule}</li> : null}
               <li>
-                The named file is the only snapshot that lists accounts. Later rows report a size
-                without naming who changed, except the list changes above.
+                The Dec 3 file is the only snapshot that names every account. Earlier rows report a
+                size without naming who changed, except the list changes above.
               </li>
               <li>
-                First file means the earliest snapshot here that includes the handle. It is not the
-                day the account was created.
+                The picture chart places each named account by sampled replies and by spam flags, or
+                by AI flags when that filter is on. It does not show lifetime posts. The time frame
+                uses the first and last time a handle appears in a membership file.
               </li>
               <li>
-                A removal is a list change. Spam-only accounts in the wider public file are not on
-                this list.
+                First file means the earliest membership snapshot here that includes the handle. It
+                is not the day the account was created.
               </li>
+              <li>A removal is a list change. It is not a statement about any one person’s list.</li>
               <li>
                 AI flags count sampled replies scoring above 0.60 that also have an AI-style note.
                 They are signals, not proof.
