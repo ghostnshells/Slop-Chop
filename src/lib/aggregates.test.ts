@@ -41,11 +41,15 @@ describe("verified monitor totals", () => {
       ["2026-11-27", 0, "complete"],
       ["2026-11-28", 0, "complete"],
       ["2026-11-29", 0, "partial"],
+      ["2026-11-30", 0, "complete"],
+      ["2026-12-01", 0, "complete"],
+      ["2026-12-02", 0, "complete"],
+      ["2026-12-03", 0, "partial"],
     ]);
     expect(totals.completeNewBlocks).toBe(939);
     expect(totals.partialNewBlocks).toBe(11);
     expect(totals.recordedNewBlocks).toBe(950);
-    expect(totals.lastCompleteDate).toBe("2026-11-28");
+    expect(totals.lastCompleteDate).toBe("2026-12-02");
     expect(totals.days[4]?.cumulativeComplete).toBe(450);
     expect(totals.days[5]?.cumulativeRecorded).toBe(797);
     expect(totals.days[6]?.cumulativeRecorded).toBe(861);
@@ -69,8 +73,11 @@ describe("verified monitor totals", () => {
     expect(totals.days[26]?.status).toBe("complete");
     expect(totals.days[27]?.status).toBe("complete");
     expect(totals.days[28]?.status).toBe("partial");
-    expect(totals.days[28]?.newBlocks).toBe(0);
-    expect(totals.days[28]?.cumulativeRecorded).toBe(950);
+    expect(totals.days[29]?.status).toBe("complete");
+    expect(totals.days[31]?.status).toBe("complete");
+    expect(totals.days[32]?.status).toBe("partial");
+    expect(totals.days[32]?.newBlocks).toBe(0);
+    expect(totals.days[32]?.cumulativeRecorded).toBe(950);
     const closed = dataset.events.find((event) => event.id === "monitor-new:2026-11-11:23:23");
     expect(closed?.status).toBe("superseded");
     const superseded = dataset.events.find((event) => event.id === "monitor-new:2026-11-06:11:35");
