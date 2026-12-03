@@ -30,6 +30,13 @@ describe("public list", () => {
     await user.click(screen.getByRole("button", { name: "Spam-only" }));
     expect(screen.getByText(/Showing 40 of 2,023/)).toBeInTheDocument();
 
+    expect(screen.getByRole("region", { name: "Sampled replies" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Time frame" })).toBeInTheDocument();
+    expect(screen.getByText(/not a lifetime post total/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Before Dec 3" }));
+    expect(screen.getByText(/No accounts in this file were first or last seen/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Latest file" }));
+
     expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@grok");
     expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@devvrathans");
 
