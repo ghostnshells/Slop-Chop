@@ -1,5 +1,3 @@
-import type { Dataset } from "./types";
-
 export const CLANKWALL_URL = "https://clankwall.vogel.dev";
 export const CLANKWALL_OWNER = "ryanvogel";
 export const CLANKWALL_DISPUTE = "dispute-spam@ryan.ceo";
@@ -46,17 +44,6 @@ export interface ClankwallSummary {
   aiAtLeast: { two: number; three: number; five: number };
   distribution: Array<{ flags: number; accounts: number }>;
 }
-
-export interface BlockCoverage {
-  asOf: string;
-  feedSize: number;
-  blocked: number;
-  notBlocked: number;
-  notes: string;
-  xBlocksTotal: number | null;
-}
-
-export type RecordMatch = "in_our_records" | "not_in_named_records";
 
 const USERNAME = /^[A-Za-z0-9_]{1,15}$/;
 const SNAPSHOT_ID = /^[a-f0-9]{16,64}$/;
@@ -270,49 +257,3 @@ export function historyEntry(snapshot: ClankwallSnapshot): ClankwallHistoryEntry
   };
 }
 
-export function clankwallBlockCoverage(dataset: Dataset): BlockCoverage | null {
-  const match = dataset.snapshots
-    .filter(
-      (snapshot) =>
-        snapshot.source === "clankwall-ai-feed" &&
-        typeof snapshot.list_size === "number" &&
-        typeof snapshot.list_members_blocked === "number",
-    )
-    .sort((a, b) => a.as_of.localeCompare(b.as_of))
-    .at(-1);
-  if (!match || typeof match.list_size !== "number" || typeof match.list_members_blocked !== "number") {
-    return null;
-  }
-  const notBlocked =
-    typeof match.list_members_unblocked === "number"
-      ? match.list_members_unblocked
-      : match.list_size - match.list_members_blocked;
-  return {
-    asOf: match.as_of,
-    feedSize: match.list_size,
-    blocked: match.list_members_blocked,
-    notBlocked,
-    notes: match.notes,
-    xBlocksTotal: typeof match.x_blocks_total === "number" ? match.x_blocks_total : null,
-  };
-}
-
-export function namedBlockedHandles(dataset: Dataset): Set<string> {
-  const handles = new Set<string>();
-  for (const account of dataset.accounts) {
-    if (account.block?.state === "blocked") handles.add(account.handle.toLowerCase());
-  }
-  for (const event of dataset.events) {
-    if (event.status === "superseded") continue;
-    for (const handle of event.handles) handles.add(handle.toLowerCase());
-  }
-  return handles;
-}
-
-export function recordMatch(username: string, blockedHandles: Set<string>): RecordMatch {
-  return blockedHandles.has(username.toLowerCase()) ? "in_our_records" : "not_in_named_records";
-}
-
-export function matchLabel(match: RecordMatch): string {
-  return match === "in_our_records" ? "In our block records" : "Not in our named records";
-}

@@ -3,10 +3,10 @@ import type {
   Account,
   Dataset,
   InboxExport,
-  MonitorEvent,
-  OpenWork,
+  ListChange,
+  ListDefinition,
+  ListSnapshot,
   Revision,
-  Snapshot,
 } from "../lib/types";
 import { validateDataset } from "../schema/validate";
 
@@ -17,7 +17,7 @@ export class IngestError extends Error {
   }
 }
 
-type RecordItem = MonitorEvent | Snapshot | OpenWork | Account;
+type RecordItem = ListDefinition | ListSnapshot | ListChange | Account;
 
 function sortBy<T>(items: T[], keys: Array<(item: T) => string>): T[] {
   return items.slice().sort((a, b) => {
@@ -72,11 +72,27 @@ function upsert<T extends RecordItem>(
   return next;
 }
 
-export function mergeDataset(
-  dataset: Dataset,
-  inbox: InboxExport,
-  now = new Date(),
-): Dataset {
+export function emptyDataset(now = new Date()): Dataset {
+  return {
+    schema_version: "2.0.0",
+    dataset_id: "slop-chop.public-lists",
+    updated_at: now.toISOString(),
+    compiler: { name: "slop-chop-ingest", version: "2.0.0" },
+    provenance: {
+      summary: "Public list snapshots.",
+      sources: [],
+    },
+    timezone: "America/New_York",
+    lists: [],
+    snapshots: [],
+    changes: [],
+    accounts: [],
+    revisions: [],
+    applied_exports: [],
+  };
+}
+
+export function mergeDataset(dataset: Dataset, inbox: InboxExport, now = new Date()): Dataset {
   const digest = contentHash(inbox);
   const prior = dataset.applied_exports.find((item) => item.export_id === inbox.export_id);
   if (prior) {
@@ -90,54 +106,36 @@ export function mergeDataset(
 
   const at = now.toISOString();
   const revisions = dataset.revisions.slice();
-  const events = sortBy(
-    upsert(dataset.events, inbox.events ?? [], "events", inbox.export_id, at, revisions),
-    [(event) => event.date, (event) => event.slot, (event) => event.id],
+  const lists = sortBy(
+    upsert(dataset.lists, [inbox.list], "lists", inbox.export_id, at, revisions),
+    [(list) => list.id],
   );
   const snapshots = sortBy(
-    upsert(
-      dataset.snapshots,
-      inbox.snapshots ?? [],
-      "snapshots",
-      inbox.export_id,
-      at,
-      revisions,
-    ),
+    upsert(dataset.snapshots, inbox.snapshots ?? [], "snapshots", inbox.export_id, at, revisions),
     [(snapshot) => snapshot.as_of, (snapshot) => snapshot.id],
   );
-  const openWork = sortBy(
-    upsert(
-      dataset.open_work,
-      inbox.open_work ?? [],
-      "open_work",
-      inbox.export_id,
-      at,
-      revisions,
-    ),
-    [(item) => item.as_of, (item) => item.id],
+  const changes = sortBy(
+    upsert(dataset.changes, inbox.changes ?? [], "changes", inbox.export_id, at, revisions),
+    [(change) => change.as_of, (change) => change.id],
   );
   const accounts = sortBy(
-    upsert(
-      dataset.accounts,
-      inbox.accounts ?? [],
-      "accounts",
-      inbox.export_id,
-      at,
-      revisions,
-    ),
+    upsert(dataset.accounts, inbox.accounts ?? [], "accounts", inbox.export_id, at, revisions),
     [(account) => account.handle.toLowerCase(), (account) => account.id],
   );
-
   const changed = revisions.length !== dataset.revisions.length;
+  const sources = new Set(dataset.provenance.sources);
+  sources.add(inbox.list.url);
   const next: Dataset = {
     ...dataset,
     updated_at: changed ? at : dataset.updated_at,
-    compiler: changed
-      ? { name: "slop-chop-ingest", version: "1.0.0" }
-      : dataset.compiler,
-    events,
+    compiler: changed ? { name: "slop-chop-ingest", version: "2.0.0" } : dataset.compiler,
+    provenance: {
+      summary: "Public list snapshots and named list changes.",
+      sources: [...sources].sort(),
+    },
+    lists,
     snapshots,
-    open_work: openWork,
+    changes,
     accounts,
     revisions,
     applied_exports: [
@@ -145,7 +143,6 @@ export function mergeDataset(
       { export_id: inbox.export_id, content_hash: digest, applied_at: at },
     ],
   };
-
   const checked = validateDataset(next);
   if (!checked.ok || !checked.value) {
     throw new IngestError(

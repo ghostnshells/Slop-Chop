@@ -1,87 +1,57 @@
-export const SCHEMA_VERSION = "1.0.0" as const;
-export const DATASET_ID = "slop-chop.block-monitor" as const;
-export const MONITOR_TIMEZONE = "America/New_York" as const;
+export const SCHEMA_VERSION = "2.0.0" as const;
+export const DATASET_ID = "slop-chop.public-lists" as const;
+export const LIST_TIMEZONE = "America/New_York" as const;
 
-export type EventStatus = "complete" | "partial" | "superseded";
-export type OpenWorkStatus = "open" | "interrupted" | "done";
-export type BlockState = "blocked" | "not_blocked" | "unknown";
-export type CollectionName = "events" | "snapshots" | "open_work" | "accounts";
+export type SnapshotStatus = "complete" | "partial";
+export type ChangeAction = "added" | "removed" | "count";
+export type CollectionName = "lists" | "snapshots" | "changes" | "accounts";
 
-export interface MonitorEvent {
+export interface ListDefinition {
   id: string;
-  kind: "monitor_new_blocks";
-  date: string;
-  slot: string;
+  name: string;
+  url: string;
+  description: string;
+  wider_flagged_total?: number | null;
+  wider_spam_only?: number | null;
+  wider_as_of?: string | null;
+}
+
+export interface ListSnapshot {
+  id: string;
+  list_id: string;
   as_of: string;
-  source: string;
-  provenance: string;
-  status: EventStatus;
-  new_blocks: number;
-  list_size?: number | null;
-  already_blocked?: number | null;
-  approval_id?: string | null;
+  status: SnapshotStatus;
+  member_count: number;
+  members_complete: boolean;
   handles: string[];
-  handles_complete: boolean;
+  source_snapshot?: string | null;
+  provenance: string;
   notes: string;
 }
 
-export interface Snapshot {
+export interface ListChange {
   id: string;
+  list_id: string;
   as_of: string;
-  source: string;
+  action: ChangeAction;
+  handle?: string | null;
+  member_count_after?: number | null;
   provenance: string;
-  completeness: "point_in_time";
-  list_size?: number | null;
-  list_members_blocked?: number | null;
-  list_members_unblocked?: number | null;
-  x_blocks_total?: number | null;
   notes: string;
-}
-
-export interface OpenWork {
-  id: string;
-  as_of: string;
-  source: string;
-  provenance: string;
-  status: OpenWorkStatus;
-  approved_count: number;
-  remaining: number;
-  related_event_id: string;
-  notes: string;
-}
-
-export interface ProfileSnapshot {
-  as_of: string;
-  source: string;
-  provenance: string;
-  lifetime_posts?: number | null;
-  followers?: number | null;
-  following?: number | null;
-  created_on?: string | null;
-  display_name?: string | null;
-}
-
-export interface ListMembership {
-  as_of: string;
-  source: string;
-  provenance: string;
-  on_list: boolean;
-}
-
-export interface BlockRecord {
-  as_of: string;
-  source: string;
-  provenance: string;
-  state: BlockState;
-  event_id?: string | null;
 }
 
 export interface Account {
   id: string;
   handle: string;
-  profile?: ProfileSnapshot | null;
-  list_membership?: ListMembership | null;
-  block?: BlockRecord | null;
+  display_name?: string | null;
+  followers?: number | null;
+  following?: number | null;
+  lifetime_posts?: number | null;
+  ai_flags?: number | null;
+  spam_flags?: number | null;
+  sampled?: number | null;
+  ai_peak?: number | null;
+  spam_peak?: number | null;
 }
 
 export interface Revision {
@@ -107,17 +77,10 @@ export interface Dataset {
   updated_at: string;
   compiler: { name: string; version: string };
   provenance: { summary: string; sources: string[] };
-  subject: { handle: string; display_name?: string | null };
-  list: { name: string; description: string; url?: string | null };
-  monitoring: {
-    started_on: string;
-    timezone: typeof MONITOR_TIMEZONE;
-    preexisting_blocked_excluded: number;
-    preexisting_note: string;
-  };
-  events: MonitorEvent[];
-  snapshots: Snapshot[];
-  open_work: OpenWork[];
+  timezone: typeof LIST_TIMEZONE;
+  lists: ListDefinition[];
+  snapshots: ListSnapshot[];
+  changes: ListChange[];
   accounts: Account[];
   revisions: Revision[];
   applied_exports: AppliedExport[];
@@ -130,29 +93,8 @@ export interface InboxExport {
   exported_by: string;
   source: string;
   provenance: string;
-  events?: MonitorEvent[];
-  snapshots?: Snapshot[];
-  open_work?: OpenWork[];
+  list: ListDefinition;
+  snapshots?: ListSnapshot[];
+  changes?: ListChange[];
   accounts?: Account[];
-}
-
-export interface DayAggregate {
-  date: string;
-  newBlocks: number;
-  completeNewBlocks: number;
-  partialNewBlocks: number;
-  status: "complete" | "partial";
-  cumulativeRecorded: number;
-  cumulativeComplete: number;
-  events: MonitorEvent[];
-}
-
-export interface Aggregates {
-  days: DayAggregate[];
-  completeNewBlocks: number;
-  partialNewBlocks: number;
-  recordedNewBlocks: number;
-  preexistingBlockedExcluded: number;
-  lastCompleteDate: string | null;
-  latestEventAsOf: string | null;
 }

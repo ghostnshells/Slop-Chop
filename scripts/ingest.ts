@@ -1,7 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { contentHash } from "../src/lib/hash";
 import type { Dataset, InboxExport } from "../src/lib/types";
-import { datasetChanged, mergeDataset } from "../src/ingest/merge";
+import { datasetChanged, emptyDataset, mergeDataset } from "../src/ingest/merge";
 import { formatIssues } from "../src/schema/validate";
 import { DATASET_PATH, INBOX_DIR } from "./paths";
 import { inboxFiles, loadDataset, loadInboxFile } from "./load";
@@ -12,7 +12,7 @@ function die(message: string): never {
 }
 
 const check = process.argv.includes("--check");
-const loaded = loadDataset(DATASET_PATH);
+const loaded = existsSync(DATASET_PATH) ? loadDataset(DATASET_PATH) : { ok: true as const, value: emptyDataset(), errors: [] };
 if (!loaded.ok || !loaded.value) {
   die(`Dataset is invalid.\n${formatIssues(loaded.errors)}`);
 }
@@ -55,5 +55,5 @@ if (!changed) {
 
 writeFileSync(DATASET_PATH, `${JSON.stringify(next, null, 2)}\n`);
 console.log(
-  `Updated ${DATASET_PATH} · hash ${contentHash(next).slice(0, 12)} · events ${next.events.length} · accounts ${next.accounts.length}`,
+  `Updated ${DATASET_PATH} · hash ${contentHash(next).slice(0, 12)} · snapshots ${next.snapshots.length} · accounts ${next.accounts.length}`,
 );

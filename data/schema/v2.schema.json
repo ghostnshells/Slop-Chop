@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://slop-chop.local/schema/v2.json",
+  "title": "Slop-Chop public list data contract",
+  "description": "Version 2.0.0. A list snapshot names accounts on a public list, or reports only the list size when the membership file is absent. Removals are list changes. Public profile counters, when present, are profile metadata.",
+  "$defs": {
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 12,
+      "maxLength": 500
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "handle": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_]{1,15}$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "nullableCount": {
+      "anyOf": [{ "$ref": "#/$defs/count" }, { "type": "null" }]
+    },
+    "peak": {
+      "anyOf": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "null" }
+      ]
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "url", "description"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 12, "maxLength": 400 },
+        "wider_flagged_total": { "$ref": "#/$defs/nullableCount" },
+        "wider_spam_only": { "$ref": "#/$defs/nullableCount" },
+        "wider_as_of": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "list_id",
+        "as_of",
+        "status",
+        "member_count",
+        "members_complete",
+        "handles",
+        "provenance",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^list-snapshot:[a-z0-9-]{1,40}:[A-Za-z0-9:T.+_-]{8,80}$"
+        },
+        "list_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+        "as_of": { "type": "string", "format": "date-time" },
+        "status": { "enum": ["complete", "partial"] },
+        "member_count": { "$ref": "#/$defs/count" },
+        "members_complete": { "type": "boolean" },
+        "handles": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": { "$ref": "#/$defs/handle" }
+        },
+        "source_snapshot": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[a-f0-9]{8,64}$" },
+            { "type": "null" }
+          ]
+        },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "list_id", "as_of", "action", "provenance", "notes"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^list-change:[a-z0-9-]{1,40}:(added|removed|count):[A-Za-z0-9:._+-]{1,80}$"
+        },
+        "list_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+        "as_of": { "type": "string", "format": "date-time" },
+        "action": { "enum": ["added", "removed", "count"] },
+        "handle": { "anyOf": [{ "$ref": "#/$defs/handle" }, { "type": "null" }] },
+        "member_count_after": { "$ref": "#/$defs/nullableCount" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "notes": { "$ref": "#/$defs/notes" }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "handle"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^account:[a-z0-9_]{1,15}$" },
+        "handle": { "$ref": "#/$defs/handle" },
+        "display_name": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+        "followers": { "$ref": "#/$defs/nullableCount" },
+        "following": { "$ref": "#/$defs/nullableCount" },
+        "lifetime_posts": { "$ref": "#/$defs/nullableCount" },
+        "ai_flags": { "$ref": "#/$defs/nullableCount" },
+        "spam_flags": { "$ref": "#/$defs/nullableCount" },
+        "sampled": { "$ref": "#/$defs/nullableCount" },
+        "ai_peak": { "$ref": "#/$defs/peak" },
+        "spam_peak": { "$ref": "#/$defs/peak" }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "at", "export_id", "collection", "record_id", "op", "previous_hash", "next_hash"],
+      "properties": {
+        "id": { "type": "string", "minLength": 8, "maxLength": 200 },
+        "at": { "type": "string", "format": "date-time" },
+        "export_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{2,80}$" },
+        "collection": { "enum": ["lists", "snapshots", "changes", "accounts"] },
+        "record_id": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "op": { "enum": ["insert", "replace"] },
+        "previous_hash": { "type": ["string", "null"] },
+        "next_hash": { "type": "string", "minLength": 64, "maxLength": 64 }
+      }
+    },
+    "appliedExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["export_id", "content_hash", "applied_at"],
+      "properties": {
+        "export_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{2,80}$" },
+        "content_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "applied_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "dataset_id",
+        "updated_at",
+        "compiler",
+        "provenance",
+        "timezone",
+        "lists",
+        "snapshots",
+        "changes",
+        "accounts",
+        "revisions",
+        "applied_exports"
+      ],
+      "properties": {
+        "schema_version": { "const": "2.0.0" },
+        "dataset_id": { "const": "slop-chop.public-lists" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "compiler": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "sources"],
+          "properties": {
+            "summary": { "type": "string", "minLength": 12, "maxLength": 500 },
+            "sources": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 3, "maxLength": 120 }
+            }
+          }
+        },
+        "timezone": { "const": "America/New_York" },
+        "lists": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/list" } },
+        "snapshots": { "type": "array", "items": { "$ref": "#/$defs/snapshot" } },
+        "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+        "accounts": { "type": "array", "items": { "$ref": "#/$defs/account" } },
+        "revisions": { "type": "array", "items": { "$ref": "#/$defs/revision" } },
+        "applied_exports": { "type": "array", "items": { "$ref": "#/$defs/appliedExport" } }
+      }
+    },
+    "inboxExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "export_id",
+        "exported_at",
+        "exported_by",
+        "source",
+        "provenance",
+        "list"
+      ],
+      "properties": {
+        "schema_version": { "const": "2.0.0" },
+        "export_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._:-]{2,80}$" },
+        "exported_at": { "type": "string", "format": "date-time" },
+        "exported_by": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "source": { "$ref": "#/$defs/source" },
+        "provenance": { "$ref": "#/$defs/provenance" },
+        "list": { "$ref": "#/$defs/list" },
+        "snapshots": { "type": "array", "items": { "$ref": "#/$defs/snapshot" } },
+        "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+        "accounts": { "type": "array", "items": { "$ref": "#/$defs/account" } }
+      }
+    }
+  }
+}

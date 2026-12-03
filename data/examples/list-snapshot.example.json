@@ -1,0 +1,39 @@
+{
+  "schema_version": "2.0.0",
+  "export_id": "2026-11-08t1901z-example",
+  "exported_at": "2026-11-08T19:01:38.305Z",
+  "exported_by": "example",
+  "source": "example-only",
+  "provenance": "Example list snapshot. Not a live observation and not ingested.",
+  "list": {
+    "id": "example-list",
+    "name": "Example AI-flagged list",
+    "url": "https://example.invalid/list",
+    "description": "A tiny example of one named list snapshot."
+  },
+  "snapshots": [
+    {
+      "id": "list-snapshot:example-list:aaaaaaaaaaaaaaaa",
+      "list_id": "example-list",
+      "as_of": "2026-11-08T19:01:38.305Z",
+      "status": "complete",
+      "member_count": 1,
+      "members_complete": true,
+      "handles": ["example_name"],
+      "source_snapshot": "aaaaaaaaaaaaaaaa",
+      "provenance": "Example snapshot with one named account.",
+      "notes": "One account is named. A later count-only row would leave handles empty."
+    }
+  ],
+  "accounts": [
+    {
+      "id": "account:example_name",
+      "handle": "example_name",
+      "ai_flags": 1,
+      "spam_flags": 0,
+      "sampled": 2,
+      "ai_peak": 0.8,
+      "spam_peak": 0
+    }
+  ]
+}

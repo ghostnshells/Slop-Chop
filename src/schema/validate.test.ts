@@ -1,65 +1,78 @@
 import { describe, expect, it } from "vitest";
-import raw from "../../data/dataset.json";
-import example from "../../data/examples/nightly-export.example.json";
-import type { Dataset } from "../lib/types";
-import { validateDataset, validateInbox } from "./validate";
+import { validateInbox } from "./validate";
 
-function dataset(): Dataset {
-  return structuredClone(raw) as Dataset;
-}
+const list = {
+  id: "example-list",
+  name: "Example list",
+  url: "https://example.invalid/list",
+  description: "Example list used by the schema tests.",
+};
 
-describe("dataset contract", () => {
-  it("accepts the seeded dataset and the example export", () => {
-    const seeded = validateDataset(raw);
-    expect(seeded.ok, seeded.errors.map((error) => `${error.path} ${error.message}`).join("\n")).toBe(true);
-    expect(seeded.value?.accounts).toHaveLength(64);
-    expect(seeded.value?.events.find((event) => event.id === "monitor-new:2026-11-06:11:35")?.status).toBe(
-      "superseded",
-    );
-    const inbox = validateInbox(example);
-    expect(inbox.ok, inbox.errors.map((error) => error.message).join("\n")).toBe(true);
-  });
-
-  it("rejects duplicate ids, broken handle lists, and snapshot math", () => {
-    const duplicate = dataset();
-    duplicate.events.push({ ...duplicate.events[0]! });
-    expect(validateDataset(duplicate).ok).toBe(false);
-
-    const handles = dataset();
-    handles.events[1]!.handles = [];
-    handles.events[1]!.handles_complete = true;
-    expect(validateDataset(handles).errors.some((error) => error.message.includes("handles_complete"))).toBe(
-      true,
-    );
-
-    const snapshot = dataset();
-    snapshot.snapshots[1]!.list_members_blocked = 1;
-    expect(validateDataset(snapshot).errors.some((error) => error.message.includes("list_size"))).toBe(true);
-  });
-
-  it("rejects an open-work record that would not match its event", () => {
-    const next = dataset();
-    next.open_work[0]!.remaining = 1;
-    const result = validateDataset(next);
+describe("list schema", () => {
+  it("rejects a personal block event shape", () => {
+    const result = validateInbox({
+      schema_version: "2.0.0",
+      export_id: "2026-11-08t1901z-bad",
+      exported_at: "2026-11-08T19:01:38.305Z",
+      exported_by: "test",
+      source: "example-only",
+      provenance: "A rejected shape from the old monitor export.",
+      list,
+      events: [{ id: "monitor-new:2026-11-08:07:00", new_blocks: 1 }],
+    });
     expect(result.ok).toBe(false);
-    expect(result.errors.some((error) => error.message.includes("approved_count"))).toBe(true);
   });
 
-  it("allows an unblocked gap when it does not exceed list size", () => {
-    const next = dataset();
-    const event = next.events[0]!;
-    event.new_blocks = 30;
-    event.handles_complete = false;
-    expect(validateDataset(next).ok).toBe(true);
-    event.new_blocks = 80;
-    expect(validateDataset(next).errors.some((error) => error.message.includes("cannot exceed"))).toBe(
-      true,
-    );
+  it("rejects a complete snapshot whose handles do not match the count", () => {
+    const result = validateInbox({
+      schema_version: "2.0.0",
+      export_id: "2026-11-08t1901z-short",
+      exported_at: "2026-11-08T19:01:38.305Z",
+      exported_by: "test",
+      source: "example-only",
+      provenance: "Complete snapshot with the wrong handle count.",
+      list,
+      snapshots: [
+        {
+          id: "list-snapshot:example-list:bbbbbbbbbbbbbbbb",
+          list_id: "example-list",
+          as_of: "2026-11-08T19:01:38.305Z",
+          status: "complete",
+          member_count: 2,
+          members_complete: true,
+          handles: ["one_name"],
+          provenance: "Short handle list for a complete snapshot.",
+          notes: "The count and the handles disagree.",
+        },
+      ],
+      accounts: [{ id: "account:one_name", handle: "one_name" }],
+    });
+    expect(result.ok).toBe(false);
   });
 
-  it("rejects a negative count at the schema layer", () => {
-    const next = dataset();
-    next.events[0]!.new_blocks = -5;
-    expect(validateDataset(next).ok).toBe(false);
+  it("accepts a count-only snapshot", () => {
+    const result = validateInbox({
+      schema_version: "2.0.0",
+      export_id: "2026-11-09t1941z-count",
+      exported_at: "2026-11-09T19:41:20.344Z",
+      exported_by: "test",
+      source: "example-only",
+      provenance: "Count-only snapshot with no account names.",
+      list,
+      snapshots: [
+        {
+          id: "list-snapshot:example-list:2026-11-09T19:41:20.344Z",
+          list_id: "example-list",
+          as_of: "2026-11-09T19:41:20.344Z",
+          status: "complete",
+          member_count: 10,
+          members_complete: false,
+          handles: [],
+          provenance: "Reported size without names.",
+          notes: "Size only.",
+        },
+      ],
+    });
+    expect(result.ok).toBe(true);
   });
 });
