@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "dataset_id": "slop-chop.block-monitor",
-  "updated_at": "2026-11-29T12:33:27.162Z",
+  "updated_at": "2026-12-03T12:31:45.476Z",
   "compiler": {
     "name": "slop-chop-ingest",
     "version": "1.0.0"
@@ -1376,6 +1376,74 @@
       "as_of": "2026-11-29T07:09:30-05:00",
       "source": "clankwall-ai-feed",
       "provenance": "Nov 29, 2026 7:09 AM ET daily Block AI slop list run report: writes 0, snapshot 0012bb47.",
+      "status": "partial",
+      "new_blocks": 0,
+      "list_size": 785,
+      "already_blocked": null,
+      "approval_id": null,
+      "handles": [],
+      "handles_complete": true,
+      "notes": "Single scheduled daily run. Outcome nothing_to_do, writes 0, Clankwall snapshot 0012bb47 (785 AI-flagged), feed unchanged vs previous run (0 added, 0 removed). Live X block list was not fetched (expired get_users_blocking approval from Nov 14; last-good 943 blocks as of 3:01 AM ET Nov 14). Leftover: 13 suspended, 2 inactive, 0 blockable. Day in progress at export time; marked partial."
+    },
+    {
+      "id": "monitor-new:2026-11-30:07:07",
+      "kind": "monitor_new_blocks",
+      "date": "2026-11-30",
+      "slot": "07:07",
+      "as_of": "2026-11-30T07:07:20-05:00",
+      "source": "clankwall-ai-feed",
+      "provenance": "Nov 30, 2026 7:07 AM ET daily Block AI slop list run report: writes 0, snapshot 0012bb47.",
+      "status": "complete",
+      "new_blocks": 0,
+      "list_size": 785,
+      "already_blocked": null,
+      "approval_id": null,
+      "handles": [],
+      "handles_complete": true,
+      "notes": "Single scheduled daily run. Outcome nothing_to_do, writes 0, Clankwall snapshot 0012bb47 (785 AI-flagged), feed unchanged vs previous run (0 added, 0 removed). Live X block list was not fetched (expired get_users_blocking approval from Nov 14; last-good 943 blocks as of 3:01 AM ET Nov 14). Leftover: 13 suspended, 2 inactive, 0 blockable."
+    },
+    {
+      "id": "monitor-new:2026-12-01:07:14",
+      "kind": "monitor_new_blocks",
+      "date": "2026-12-01",
+      "slot": "07:14",
+      "as_of": "2026-12-01T07:14:24-05:00",
+      "source": "clankwall-ai-feed",
+      "provenance": "Dec 1, 2026 7:14 AM ET daily Block AI slop list run report: writes 0, snapshot 0012bb47.",
+      "status": "complete",
+      "new_blocks": 0,
+      "list_size": 785,
+      "already_blocked": null,
+      "approval_id": null,
+      "handles": [],
+      "handles_complete": true,
+      "notes": "Single scheduled daily run. Outcome nothing_to_do, writes 0, Clankwall snapshot 0012bb47 (785 AI-flagged), feed unchanged vs previous run (0 added, 0 removed). Live X block list was not fetched (expired get_users_blocking approval from Nov 14; last-good 943 blocks as of 3:01 AM ET Nov 14). Leftover: 13 suspended, 2 inactive, 0 blockable."
+    },
+    {
+      "id": "monitor-new:2026-12-02:07:06",
+      "kind": "monitor_new_blocks",
+      "date": "2026-12-02",
+      "slot": "07:06",
+      "as_of": "2026-12-02T07:06:46-05:00",
+      "source": "clankwall-ai-feed",
+      "provenance": "Dec 2, 2026 7:06 AM ET daily Block AI slop list run report: writes 0, snapshot 0012bb47.",
+      "status": "complete",
+      "new_blocks": 0,
+      "list_size": 785,
+      "already_blocked": null,
+      "approval_id": null,
+      "handles": [],
+      "handles_complete": true,
+      "notes": "Single scheduled daily run. Outcome nothing_to_do, writes 0, Clankwall snapshot 0012bb47 (785 AI-flagged), feed unchanged vs previous run (0 added, 0 removed). Live X block list was not fetched (expired get_users_blocking approval from Nov 14; last-good 943 blocks as of 3:01 AM ET Nov 14). Leftover: 13 suspended, 2 inactive, 0 blockable."
+    },
+    {
+      "id": "monitor-new:2026-12-03:07:14",
+      "kind": "monitor_new_blocks",
+      "date": "2026-12-03",
+      "slot": "07:14",
+      "as_of": "2026-12-03T07:14:30-05:00",
+      "source": "clankwall-ai-feed",
+      "provenance": "Dec 3, 2026 7:14 AM ET daily Block AI slop list run report: writes 0, snapshot 0012bb47.",
       "status": "partial",
       "new_blocks": 0,
       "list_size": 785,
@@ -4915,6 +4983,46 @@
       "op": "insert",
       "previous_hash": null,
       "next_hash": "a1e383e398ff6133cdc97de45829806f77b624f9ca1a0e743d77eeaa0733012c"
+    },
+    {
+      "id": "rev:2026-12-03t1235z-gandalf:events:monitor-new:2026-11-30:07:07:insert",
+      "at": "2026-12-03T12:31:45.476Z",
+      "export_id": "2026-12-03t1235z-gandalf",
+      "collection": "events",
+      "record_id": "monitor-new:2026-11-30:07:07",
+      "op": "insert",
+      "previous_hash": null,
+      "next_hash": "500625305d54871756a4b8a26877a8d937e1a54bf5eb8cc719444ff1880c4a38"
+    },
+    {
+      "id": "rev:2026-12-03t1235z-gandalf:events:monitor-new:2026-12-01:07:14:insert",
+      "at": "2026-12-03T12:31:45.476Z",
+      "export_id": "2026-12-03t1235z-gandalf",
+      "collection": "events",
+      "record_id": "monitor-new:2026-12-01:07:14",
+      "op": "insert",
+      "previous_hash": null,
+      "next_hash": "f4e6132849839ca349cbdfe153981b77db5994c75da0fc46e58f542d4527140a"
+    },
+    {
+      "id": "rev:2026-12-03t1235z-gandalf:events:monitor-new:2026-12-02:07:06:insert",
+      "at": "2026-12-03T12:31:45.476Z",
+      "export_id": "2026-12-03t1235z-gandalf",
+      "collection": "events",
+      "record_id": "monitor-new:2026-12-02:07:06",
+      "op": "insert",
+      "previous_hash": null,
+      "next_hash": "f0d0e92ea4b4e17f17663b0f8566f3d1748e0020f327f6346782e86d825147b8"
+    },
+    {
+      "id": "rev:2026-12-03t1235z-gandalf:events:monitor-new:2026-12-03:07:14:insert",
+      "at": "2026-12-03T12:31:45.476Z",
+      "export_id": "2026-12-03t1235z-gandalf",
+      "collection": "events",
+      "record_id": "monitor-new:2026-12-03:07:14",
+      "op": "insert",
+      "previous_hash": null,
+      "next_hash": "eac48b26179927e817914debd19e62fc95236d61f99f7eb7035aeda5241ca6fd"
     }
   ],
   "applied_exports": [
@@ -4967,6 +5075,11 @@
       "export_id": "2026-11-29t1235z-gandalf",
       "content_hash": "26b7668113ed9f5d5fa87ddc8a072cde78e843c7f57321f41a1be40488d1451e",
       "applied_at": "2026-11-29T12:33:27.162Z"
+    },
+    {
+      "export_id": "2026-12-03t1235z-gandalf",
+      "content_hash": "90adce859eff3da362438cd7411f4d8d3c1bb10d8af482d1f847b95dca0e4727",
+      "applied_at": "2026-12-03T12:31:45.476Z"
     }
   ]
 }
