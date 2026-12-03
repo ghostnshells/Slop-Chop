@@ -1,7 +1,7 @@
 import Ajv, { type ErrorObject } from "ajv/dist/2020";
 import addFormats from "ajv-formats";
-import schema from "../../data/schema/v1.schema.json";
-import type { Account, Dataset, InboxExport, MonitorEvent, Snapshot } from "../lib/types";
+import schema from "../../data/schema/v2.schema.json";
+import type { Account, Dataset, InboxExport, ListChange, ListSnapshot } from "../lib/types";
 
 export interface SchemaIssue {
   path: string;
@@ -19,13 +19,11 @@ addFormats(ajv);
 ajv.addSchema(schema);
 
 const datasetValidator = ajv.compile({
-  $ref: "https://slop-chop.local/schema/v1.json#/$defs/dataset",
+  $ref: "https://slop-chop.local/schema/v2.json#/$defs/dataset",
 });
 const inboxValidator = ajv.compile({
-  $ref: "https://slop-chop.local/schema/v1.json#/$defs/inboxExport",
+  $ref: "https://slop-chop.local/schema/v2.json#/$defs/inboxExport",
 });
-
-const EVENT_ID = /^monitor-new:(\d{4}-\d{2}-\d{2}):(\d{2}:\d{2})(?::[a-z0-9-]{1,32})?$/;
 
 function issuesFromAjv(errors: ErrorObject[] | null | undefined): SchemaIssue[] {
   return (errors ?? []).map((error) => ({
@@ -44,242 +42,119 @@ function duplicateIds(ids: string[], label: string): SchemaIssue[] {
   return issues;
 }
 
-function presentCount(value: number | null | undefined): value is number {
-  return typeof value === "number";
-}
-
-function eventIssues(event: MonitorEvent): SchemaIssue[] {
+function snapshotIssues(snapshot: ListSnapshot, accounts: Map<string, Account> | null): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
-  const match = EVENT_ID.exec(event.id);
-  if (!match || match[1] !== event.date || match[2] !== event.slot) {
-    issues.push({
-      path: `/events/${event.id}`,
-      message: "id must embed the same date and slot as the event",
-    });
+  const handles = snapshot.handles.map((handle) => handle.toLowerCase());
+  if (new Set(handles).size !== handles.length) {
+    issues.push({ path: `/snapshots/${snapshot.id}/handles`, message: "duplicate handle" });
   }
-  if (event.handles_complete && event.handles.length !== event.new_blocks) {
+  if (snapshot.members_complete) {
+    if (handles.length !== snapshot.member_count) {
+      issues.push({
+        path: `/snapshots/${snapshot.id}/handles`,
+        message: `members_complete requires ${snapshot.member_count} handles, found ${handles.length}`,
+      });
+    }
+    if (accounts) {
+      for (const handle of handles) {
+        if (!accounts.has(handle)) {
+          issues.push({
+            path: `/snapshots/${snapshot.id}/handles`,
+            message: `missing account record for ${handle}`,
+          });
+          break;
+        }
+      }
+    }
+  } else if (handles.length > 0) {
     issues.push({
-      path: `/events/${event.id}/handles`,
-      message: `handles_complete requires ${event.new_blocks} handles, found ${event.handles.length}`,
-    });
-  }
-  if (!event.handles_complete && event.handles.length > event.new_blocks) {
-    issues.push({
-      path: `/events/${event.id}/handles`,
-      message: "handle list is longer than new_blocks",
-    });
-  }
-  const uniqueHandles = new Set(event.handles.map((handle) => handle.toLowerCase()));
-  if (uniqueHandles.size !== event.handles.length) {
-    issues.push({
-      path: `/events/${event.id}/handles`,
-      message: "duplicate handle inside one event",
-    });
-  }
-  if (
-    presentCount(event.list_size) &&
-    presentCount(event.already_blocked) &&
-    event.already_blocked + event.new_blocks > event.list_size
-  ) {
-    issues.push({
-      path: `/events/${event.id}`,
-      message: "already_blocked + new_blocks cannot exceed list_size",
+      path: `/snapshots/${snapshot.id}/handles`,
+      message: "a count-only snapshot must leave handles empty",
     });
   }
   return issues;
 }
 
-function snapshotIssues(snapshot: Snapshot): SchemaIssue[] {
+function changeIssues(change: ListChange): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
-  if (snapshot.id !== `snapshot:${snapshot.as_of}`) {
-    issues.push({
-      path: `/snapshots/${snapshot.id}`,
-      message: "id must equal snapshot: plus as_of",
-    });
+  const named = change.action === "added" || change.action === "removed";
+  if (named && !change.handle) {
+    issues.push({ path: `/changes/${change.id}`, message: `${change.action} requires a handle` });
   }
-  if (
-    presentCount(snapshot.list_size) &&
-    presentCount(snapshot.list_members_blocked) &&
-    presentCount(snapshot.list_members_unblocked) &&
-    snapshot.list_members_blocked + snapshot.list_members_unblocked !== snapshot.list_size
-  ) {
-    issues.push({
-      path: `/snapshots/${snapshot.id}`,
-      message: "list members blocked + unblocked must equal list_size when all three are present",
-    });
-  }
-  return issues;
-}
-
-function eventSnapshotIssues(events: MonitorEvent[], snapshots: Snapshot[]): SchemaIssue[] {
-  const issues: SchemaIssue[] = [];
-  for (const event of events) {
-    if (!presentCount(event.list_size) || !presentCount(event.already_blocked)) continue;
-    const snapshot = snapshots.find((item) => item.as_of === event.as_of);
-    if (!snapshot || !presentCount(snapshot.list_members_unblocked)) continue;
-    const blockedAfter = event.already_blocked + event.new_blocks;
-    if (presentCount(snapshot.list_size) && snapshot.list_size !== event.list_size) {
-      issues.push({
-        path: `/events/${event.id}`,
-        message: `list_size ${event.list_size} does not match snapshot ${snapshot.id}`,
-      });
-    }
-    if (
-      presentCount(snapshot.list_members_blocked) &&
-      snapshot.list_members_blocked !== blockedAfter
-    ) {
-      issues.push({
-        path: `/events/${event.id}`,
-        message: `already_blocked + new_blocks (${blockedAfter}) does not match blocked-on-list on ${snapshot.id}`,
-      });
-    }
-    if (blockedAfter + snapshot.list_members_unblocked !== event.list_size) {
-      issues.push({
-        path: `/events/${event.id}`,
-        message:
-          "already_blocked + new_blocks + same-time snapshot unblocked must equal list_size",
-      });
-    }
+  if (change.action === "count" && change.handle) {
+    issues.push({ path: `/changes/${change.id}`, message: "a count change does not name one account" });
   }
   return issues;
 }
 
 function accountIssues(account: Account): SchemaIssue[] {
-  const expected = `account:${account.handle.toLowerCase()}`;
-  if (account.id !== expected) {
-    return [
-      {
-        path: `/accounts/${account.id}`,
-        message: `id must be ${expected}`,
-      },
-    ];
+  if (account.id !== `account:${account.handle.toLowerCase()}`) {
+    return [{ path: `/accounts/${account.id}`, message: "id must be account: plus the lowercase handle" }];
   }
   return [];
 }
 
-export function semanticDatasetIssues(dataset: Dataset): SchemaIssue[] {
-  const issues = [
-    ...duplicateIds(
-      dataset.events.map((event) => event.id),
-      "/events",
-    ),
-    ...duplicateIds(
-      dataset.snapshots.map((snapshot) => snapshot.id),
-      "/snapshots",
-    ),
-    ...duplicateIds(
-      dataset.open_work.map((item) => item.id),
-      "/open_work",
-    ),
-    ...duplicateIds(
-      dataset.accounts.map((account) => account.id),
-      "/accounts",
-    ),
-    ...duplicateIds(
-      dataset.applied_exports.map((item) => item.export_id),
-      "/applied_exports",
-    ),
+export function validateDataset(raw: unknown): CheckResult<Dataset> {
+  if (!datasetValidator(raw)) {
+    return { ok: false, errors: issuesFromAjv(datasetValidator.errors) };
+  }
+  const dataset = raw as Dataset;
+  const errors = [
+    ...duplicateIds(dataset.lists.map((list) => list.id), "/lists"),
+    ...duplicateIds(dataset.snapshots.map((snapshot) => snapshot.id), "/snapshots"),
+    ...duplicateIds(dataset.changes.map((change) => change.id), "/changes"),
+    ...duplicateIds(dataset.accounts.map((account) => account.id), "/accounts"),
+    ...duplicateIds(dataset.applied_exports.map((item) => item.export_id), "/applied_exports"),
   ];
-
-  const handles = new Set<string>();
-  for (const account of dataset.accounts) {
-    const key = account.handle.toLowerCase();
-    if (handles.has(key)) {
-      issues.push({ path: `/accounts/${account.id}`, message: `duplicate handle ${account.handle}` });
+  const listIds = new Set(dataset.lists.map((list) => list.id));
+  const accounts = new Map(dataset.accounts.map((account) => [account.handle.toLowerCase(), account]));
+  for (const snapshot of dataset.snapshots) {
+    if (!listIds.has(snapshot.list_id)) {
+      errors.push({ path: `/snapshots/${snapshot.id}`, message: "unknown list_id" });
     }
-    handles.add(key);
-    issues.push(...accountIssues(account));
+    errors.push(...snapshotIssues(snapshot, accounts));
   }
-
-  for (const event of dataset.events) issues.push(...eventIssues(event));
-  for (const snapshot of dataset.snapshots) issues.push(...snapshotIssues(snapshot));
-  issues.push(...eventSnapshotIssues(dataset.events, dataset.snapshots));
-
-  const activeSlot = new Set<string>();
-  for (const event of dataset.events) {
-    if (event.status === "superseded") continue;
-    const key = `${event.date} ${event.slot}`;
-    if (activeSlot.has(key)) {
-      issues.push({
-        path: `/events/${event.id}`,
-        message: `more than one active event for ${key}`,
-      });
+  for (const change of dataset.changes) {
+    if (!listIds.has(change.list_id)) {
+      errors.push({ path: `/changes/${change.id}`, message: "unknown list_id" });
     }
-    activeSlot.add(key);
+    errors.push(...changeIssues(change));
   }
-
-  const eventsById = new Map(dataset.events.map((event) => [event.id, event]));
-  for (const item of dataset.open_work) {
-    const event = eventsById.get(item.related_event_id);
-    if (!event) {
-      issues.push({
-        path: `/open_work/${item.id}`,
-        message: `related event ${item.related_event_id} does not exist`,
-      });
-      continue;
-    }
-    if (event.new_blocks + item.remaining !== item.approved_count) {
-      issues.push({
-        path: `/open_work/${item.id}`,
-        message: "related event new_blocks + remaining must equal approved_count",
-      });
-    }
-  }
-
-  return issues;
+  for (const account of dataset.accounts) errors.push(...accountIssues(account));
+  return errors.length === 0 ? { ok: true, value: dataset, errors: [] } : { ok: false, errors };
 }
 
-export function semanticInboxIssues(inbox: InboxExport): SchemaIssue[] {
-  const issues: SchemaIssue[] = [];
-  const events = inbox.events ?? [];
+export function validateInbox(raw: unknown): CheckResult<InboxExport> {
+  if (!inboxValidator(raw)) {
+    return { ok: false, errors: issuesFromAjv(inboxValidator.errors) };
+  }
+  const inbox = raw as InboxExport;
   const snapshots = inbox.snapshots ?? [];
-  const openWork = inbox.open_work ?? [];
+  const changes = inbox.changes ?? [];
   const accounts = inbox.accounts ?? [];
-  if (events.length + snapshots.length + openWork.length + accounts.length === 0) {
-    issues.push({ path: "/", message: "export contains no records" });
+  if (snapshots.length + changes.length + accounts.length === 0) {
+    return { ok: false, errors: [{ path: "/", message: "export has no snapshots, changes, or accounts" }] };
   }
-  issues.push(
-    ...duplicateIds(events.map((event) => event.id), "/events"),
+  const errors = [
     ...duplicateIds(snapshots.map((snapshot) => snapshot.id), "/snapshots"),
-    ...duplicateIds(openWork.map((item) => item.id), "/open_work"),
+    ...duplicateIds(changes.map((change) => change.id), "/changes"),
     ...duplicateIds(accounts.map((account) => account.id), "/accounts"),
-  );
-  for (const event of events) issues.push(...eventIssues(event));
-  for (const snapshot of snapshots) issues.push(...snapshotIssues(snapshot));
-  issues.push(...eventSnapshotIssues(events, snapshots));
-  for (const account of accounts) issues.push(...accountIssues(account));
-
-  const eventsById = new Map(events.map((event) => [event.id, event]));
-  for (const item of openWork) {
-    const event = eventsById.get(item.related_event_id);
-    if (event && event.new_blocks + item.remaining !== item.approved_count) {
-      issues.push({
-        path: `/open_work/${item.id}`,
-        message: "related event new_blocks + remaining must equal approved_count",
-      });
+  ];
+  const known = new Map(accounts.map((account) => [account.handle.toLowerCase(), account]));
+  for (const snapshot of snapshots) {
+    if (snapshot.list_id !== inbox.list.id) {
+      errors.push({ path: `/snapshots/${snapshot.id}`, message: "list_id must match list.id" });
     }
+    errors.push(...snapshotIssues(snapshot, snapshot.members_complete ? known : null));
   }
-  return issues;
-}
-
-export function validateDataset(input: unknown): CheckResult<Dataset> {
-  const schemaOk = datasetValidator(input);
-  const errors = issuesFromAjv(datasetValidator.errors);
-  if (!schemaOk) return { ok: false, errors };
-  const dataset = input as Dataset;
-  const semantic = semanticDatasetIssues(dataset);
-  if (semantic.length > 0) return { ok: false, errors: semantic, value: dataset };
-  return { ok: true, errors: [], value: dataset };
-}
-
-export function validateInbox(input: unknown): CheckResult<InboxExport> {
-  const schemaOk = inboxValidator(input);
-  const errors = issuesFromAjv(inboxValidator.errors);
-  if (!schemaOk) return { ok: false, errors };
-  const inbox = input as InboxExport;
-  const semantic = semanticInboxIssues(inbox);
-  if (semantic.length > 0) return { ok: false, errors: semantic, value: inbox };
-  return { ok: true, errors: [], value: inbox };
+  for (const change of changes) {
+    if (change.list_id !== inbox.list.id) {
+      errors.push({ path: `/changes/${change.id}`, message: "list_id must match list.id" });
+    }
+    errors.push(...changeIssues(change));
+  }
+  for (const account of accounts) errors.push(...accountIssues(account));
+  return errors.length === 0 ? { ok: true, value: inbox, errors: [] } : { ok: false, errors };
 }
 
 export function formatIssues(errors: SchemaIssue[]): string {

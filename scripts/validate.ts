@@ -15,7 +15,7 @@ if (!dataset.ok) {
   fail(DATASET_PATH, formatIssues(dataset.errors));
 } else {
   console.log(
-    `dataset ok · events ${dataset.value?.events.length} · snapshots ${dataset.value?.snapshots.length} · accounts ${dataset.value?.accounts.length}`,
+    `dataset ok · lists ${dataset.value?.lists.length} · snapshots ${dataset.value?.snapshots.length} · accounts ${dataset.value?.accounts.length}`,
   );
 }
 

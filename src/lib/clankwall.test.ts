@@ -1,20 +1,7 @@
 import { describe, expect, it } from "vitest";
-import raw from "../../data/dataset.json";
 import current from "../../data/clankwall/current.json";
 import history from "../../data/clankwall/history.json";
-import {
-  clankwallBlockCoverage,
-  distributionBuckets,
-  matchLabel,
-  namedBlockedHandles,
-  normalizeClankwall,
-  recordMatch,
-  summarize,
-} from "./clankwall";
-import type { Dataset } from "./types";
-import { validateDataset } from "../schema/validate";
-
-const dataset = validateDataset(structuredClone(raw)).value as Dataset;
+import { distributionBuckets, normalizeClankwall, summarize } from "./clankwall";
 
 describe("Clankwall snapshot", () => {
   const parsed = normalizeClankwall(current, current.imported_at);
@@ -31,7 +18,7 @@ describe("Clankwall snapshot", () => {
     expect(history.entries.map((entry) => entry.snapshot)).toContain(parsed.value.snapshot);
   });
 
-  it("rejects a short file and does not call a missing handle unblocked", () => {
+  it("rejects a short file", () => {
     const broken = normalizeClankwall(
       {
         source: "https://clankwall.vogel.dev",
@@ -46,23 +33,5 @@ describe("Clankwall snapshot", () => {
       "2026-11-10T00:00:00Z",
     );
     expect(broken.ok).toBe(false);
-
-    const blocked = namedBlockedHandles(dataset);
-    expect(recordMatch("not_a_real_handle_zz", blocked)).toBe("not_in_named_records");
-    expect(matchLabel("not_in_named_records")).not.toMatch(/unblocked/i);
-    expect(matchLabel("in_our_records")).toBe("In our block records");
-  });
-
-  it("reads the latest Clankwall block coverage from the monitor snapshot", () => {
-    const coverage = clankwallBlockCoverage(dataset);
-    expect(coverage).toMatchObject({
-      feedSize: 787,
-      blocked: 772,
-      notBlocked: 15,
-    });
-    expect(coverage?.asOf).toBe("2026-11-14T03:01:40-05:00");
-    expect(coverage?.notes).toMatch(/suspended/i);
-    expect(coverage?.notes).toMatch(/not extrapolated/i);
-    expect(coverage?.xBlocksTotal).toBe(943);
   });
 });

@@ -1,82 +1,81 @@
 import { describe, expect, it } from "vitest";
-import raw from "../../data/dataset.json";
-import { aggregate } from "../lib/aggregates";
 import { contentHash } from "../lib/hash";
-import type { Dataset, InboxExport, MonitorEvent } from "../lib/types";
-import { validateDataset } from "../schema/validate";
-import { IngestError, mergeDataset } from "./merge";
+import type { InboxExport } from "../lib/types";
+import { IngestError, emptyDataset, mergeDataset } from "./merge";
 
-const base = validateDataset(structuredClone(raw)).value as Dataset;
-
-function event(newBlocks: number, id = "monitor-new:2027-01-15:09:00"): MonitorEvent {
+function inbox(exportId: string, count: number): InboxExport {
   return {
-    id,
-    kind: "monitor_new_blocks",
-    date: "2027-01-15",
-    slot: "09:00",
-    as_of: "2027-01-15T09:00:00-05:00",
-    source: "routine-journal",
-    provenance: "Unit test journal entry for ingest behavior.",
-    status: "complete",
-    new_blocks: newBlocks,
-    handles: [],
-    handles_complete: false,
-    notes: `Test count ${newBlocks}.`,
-  };
-}
-
-function inbox(exportId: string, events: MonitorEvent[]): InboxExport {
-  return {
-    schema_version: "1.0.0",
+    schema_version: "2.0.0",
     export_id: exportId,
-    exported_at: "2026-11-07T15:00:00Z",
+    exported_at: "2026-11-08T19:01:38.305Z",
     exported_by: "test",
-    source: "routine-journal",
-    provenance: "Unit test export. Not a live observation.",
-    events,
+    source: "example-only",
+    provenance: "Unit test list snapshot. Not a live observation.",
+    list: {
+      id: "example-list",
+      name: "Example list",
+      url: "https://example.invalid/list",
+      description: "Unit test list used to check idempotent ingest.",
+    },
+    snapshots: [
+      {
+        id: "list-snapshot:example-list:2026-11-08T19:01:38.305Z",
+        list_id: "example-list",
+        as_of: "2026-11-08T19:01:38.305Z",
+        status: "complete",
+        member_count: count,
+        members_complete: false,
+        handles: [],
+        provenance: "Unit test count-only snapshot.",
+        notes: `Reported size ${count}.`,
+      },
+    ],
   };
 }
 
-describe("idempotent ingest", () => {
-  const now = new Date("2026-11-07T16:00:00Z");
-  const baseTotal = aggregate(base).completeNewBlocks;
-  const first = mergeDataset(base, inbox("2026-11-07.test-add", [event(3)]), now);
+describe("idempotent list ingest", () => {
+  const now = new Date("2026-11-10T00:00:00Z");
+  const first = mergeDataset(emptyDataset(now), inbox("2026-11-08t1901z-test", 2), now);
 
-  it("applies a new event once and ignores an exact resubmit", () => {
-    const second = mergeDataset(first, inbox("2026-11-07.test-add", [event(3)]), new Date("2026-11-08T00:00:00Z"));
+  it("applies a snapshot once and ignores an exact resubmit", () => {
+    const second = mergeDataset(first, inbox("2026-11-08t1901z-test", 2), new Date("2026-11-11T00:00:00Z"));
     expect(contentHash(second)).toBe(contentHash(first));
-    expect(second.applied_exports).toHaveLength(base.applied_exports.length + 1);
-    expect(aggregate(first).completeNewBlocks).toBe(baseTotal + 3);
-    expect(aggregate(second).recordedNewBlocks).toBe(aggregate(first).recordedNewBlocks);
+    expect(second.applied_exports).toHaveLength(1);
+    expect(second.snapshots).toHaveLength(1);
+    expect(second.snapshots[0]?.member_count).toBe(2);
   });
 
-  it("replaces the same event id instead of adding another copy", () => {
-    const fixed = mergeDataset(
-      first,
-      inbox("2026-11-07.test-fix", [event(4)]),
-      new Date("2026-11-07T18:00:00Z"),
-    );
-    expect(fixed.events.filter((item) => item.date === "2027-01-15")).toHaveLength(1);
-    expect(aggregate(fixed).completeNewBlocks).toBe(baseTotal + 4);
+  it("replaces the same snapshot id instead of adding another copy", () => {
+    const fixed = mergeDataset(first, inbox("2026-11-08t1902z-test", 4), new Date("2026-11-11T00:00:00Z"));
+    expect(fixed.snapshots).toHaveLength(1);
+    expect(fixed.snapshots[0]?.member_count).toBe(4);
     expect(fixed.revisions.some((revision) => revision.op === "replace")).toBe(true);
   });
 
   it("refuses to reuse an export id for a different body", () => {
-    expect(() => mergeDataset(first, inbox("2026-11-07.test-add", [event(9)]))).toThrow(IngestError);
-    expect(aggregate(first).completeNewBlocks).toBe(baseTotal + 3);
+    expect(() => mergeDataset(first, inbox("2026-11-08t1901z-test", 9))).toThrow(IngestError);
+    expect(first.snapshots[0]?.member_count).toBe(2);
   });
 
-  it("keeps a superseded row without counting it beside its replacement", () => {
-    const oldRow = event(50, "monitor-new:2027-01-15:10:00:old");
-    oldRow.slot = "10:00";
-    oldRow.as_of = "2027-01-15T10:00:00-05:00";
-    oldRow.status = "superseded";
-    const active = event(2, "monitor-new:2027-01-15:10:00");
-    active.slot = "10:00";
-    active.as_of = "2027-01-15T10:00:00-05:00";
-    const next = mergeDataset(base, inbox("2027-01-15.test-supersede", [oldRow, active]), now);
-    const day = aggregate(next).days.find((item) => item.date === "2027-01-15");
-    expect(day?.newBlocks).toBe(2);
-    expect(next.events.some((item) => item.status === "superseded")).toBe(true);
+  it("stores a named removal as a list change", () => {
+    const removal: InboxExport = {
+      ...inbox("2026-11-20t0713z-test", 1),
+      changes: [
+        {
+          id: "list-change:example-list:removed:example_name",
+          list_id: "example-list",
+          as_of: "2026-11-20T07:13:59-05:00",
+          action: "removed",
+          handle: "example_name",
+          member_count_after: 1,
+          provenance: "Unit test named removal from the example list.",
+          notes: "@example_name left the list. This is a list change.",
+        },
+      ],
+    };
+    const next = mergeDataset(first, removal, now);
+    expect(next.changes).toHaveLength(1);
+    expect(next.changes[0]?.action).toBe("removed");
+    expect(next.changes[0]?.handle).toBe("example_name");
   });
 });
