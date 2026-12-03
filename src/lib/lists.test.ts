@@ -9,23 +9,23 @@ const dataset = validateDataset(structuredClone(raw)).value as Dataset;
 describe("public list model", () => {
   const model = listModel(dataset);
 
-  it("keeps the named file separate from the later reported size", () => {
-    expect(model.named?.member_count).toBe(773);
-    expect(model.named?.members_complete).toBe(true);
-    expect(model.named?.handles).toHaveLength(773);
-    expect(model.latest?.member_count).toBe(785);
-    expect(model.latest?.members_complete).toBe(false);
-    expect(model.accounts).toHaveLength(773);
-    expect(model.widerSpamOnly).toBe(1996);
-    expect(model.days.at(-1)).toMatchObject({ date: "2026-12-03", memberCount: 785 });
-    expect(model.days.find((day) => day.date === "2026-11-09")?.memberCount).toBe(787);
+  it("uses the full list as the primary count and keeps the AI subset separate", () => {
+    expect(model.accounts).toHaveLength(2808);
+    expect(model.latestAll).toBe(2808);
+    expect(model.latestAi).toBe(785);
+    expect(model.spamOnly).toBe(2023);
+    expect(model.allPoints.map((point) => point.value)).toEqual([2769, 2808]);
+    expect(model.aiPoints).toHaveLength(28);
+    expect(model.aiPoints[0]?.value).toBe(773);
+    expect(model.aiPoints.at(-1)?.value).toBe(785);
+    expect(model.accounts.filter((account) => (account.aiFlags ?? 0) > 0)).toHaveLength(785);
   });
 
-  it("records named removals without treating them as anything else", () => {
-    const removed = model.accounts.filter((account) => account.removedAt);
-    expect(removed.map((account) => account.handle).sort()).toEqual(["devvrathans", "stefano_caioni"]);
-    expect(removed.every((account) => account.firstSeen === model.named?.as_of)).toBe(true);
-    expect(model.changes.filter((change) => change.action === "removed")).toHaveLength(2);
-    expect(model.changes.some((change) => change.action === "count")).toBe(true);
+  it("keeps named AI-subset changes and does not invent full-list names", () => {
+    const removed = model.changes.filter((change) => change.action === "removed").map((change) => change.handle);
+    expect(removed.sort()).toEqual(["devvrathans", "grok", "stefano_caioni"]);
+    const fullNamed = model.changes.filter((change) => change.series === "all" && change.handle);
+    expect(fullNamed).toHaveLength(0);
+    expect(model.changes.some((change) => change.series === "all" && change.action === "count")).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ const list = {
 describe("list schema", () => {
   it("rejects a personal block event shape", () => {
     const result = validateInbox({
-      schema_version: "2.0.0",
+      schema_version: "2.1.0",
       export_id: "2026-11-08t1901z-bad",
       exported_at: "2026-11-08T19:01:38.305Z",
       exported_by: "test",
@@ -25,7 +25,7 @@ describe("list schema", () => {
 
   it("rejects a complete snapshot whose handles do not match the count", () => {
     const result = validateInbox({
-      schema_version: "2.0.0",
+      schema_version: "2.1.0",
       export_id: "2026-11-08t1901z-short",
       exported_at: "2026-11-08T19:01:38.305Z",
       exported_by: "test",
@@ -34,8 +34,9 @@ describe("list schema", () => {
       list,
       snapshots: [
         {
-          id: "list-snapshot:example-list:bbbbbbbbbbbbbbbb",
+          id: "list-snapshot:example-list:bbbbbbbbbbbbbbbb:all",
           list_id: "example-list",
+          series: "all",
           as_of: "2026-11-08T19:01:38.305Z",
           status: "complete",
           member_count: 2,
@@ -52,7 +53,7 @@ describe("list schema", () => {
 
   it("accepts a count-only snapshot", () => {
     const result = validateInbox({
-      schema_version: "2.0.0",
+      schema_version: "2.1.0",
       export_id: "2026-11-09t1941z-count",
       exported_at: "2026-11-09T19:41:20.344Z",
       exported_by: "test",
@@ -61,8 +62,9 @@ describe("list schema", () => {
       list,
       snapshots: [
         {
-          id: "list-snapshot:example-list:2026-11-09T19:41:20.344Z",
+          id: "list-snapshot:example-list:2026-11-09T19:41:20.344Z:ai",
           list_id: "example-list",
+          series: "ai",
           as_of: "2026-11-09T19:41:20.344Z",
           status: "complete",
           member_count: 10,

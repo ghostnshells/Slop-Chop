@@ -1,15 +1,14 @@
 import type { Account, Dataset, ListChange, ListSnapshot } from "./types";
 
-export interface SizeDay {
-  date: string;
-  memberCount: number;
+export interface SeriesPoint {
   asOf: string;
-  status: ListSnapshot["status"];
-  membersComplete: boolean;
+  value: number;
+  sourceSnapshot: string | null;
 }
 
 export interface AccountRow {
   handle: string;
+  sourceId: string | null;
   displayName: string | null;
   followers: number | null;
   following: number | null;
@@ -18,6 +17,7 @@ export interface AccountRow {
   spamFlags: number | null;
   sampled: number | null;
   aiPeak: number | null;
+  spamPeak: number | null;
   firstSeen: string | null;
   lastSeen: string | null;
   removedAt: string | null;
@@ -27,11 +27,12 @@ export interface ListModel {
   name: string;
   url: string;
   description: string;
-  widerFlagged: number | null;
-  widerSpamOnly: number | null;
-  named: ListSnapshot | null;
-  latest: ListSnapshot | null;
-  days: SizeDay[];
+  flagRule: string | null;
+  allPoints: SeriesPoint[];
+  aiPoints: SeriesPoint[];
+  latestAll: number | null;
+  latestAi: number | null;
+  spamOnly: number | null;
   changes: ListChange[];
   accounts: AccountRow[];
 }
@@ -51,25 +52,24 @@ function numberOrNull(value: number | null | undefined): number | null {
   return typeof value === "number" ? value : null;
 }
 
+function pointsFor(snapshots: ListSnapshot[], series: ListSnapshot["series"]): SeriesPoint[] {
+  return snapshots
+    .filter((snapshot) => snapshot.series === series)
+    .map((snapshot) => ({
+      asOf: snapshot.as_of,
+      value: snapshot.member_count,
+      sourceSnapshot: snapshot.source_snapshot ?? null,
+    }));
+}
+
 export function listModel(dataset: Dataset): ListModel {
   const list = dataset.lists[0];
   const snapshots = dataset.snapshots
     .filter((snapshot) => snapshot.list_id === list?.id)
     .slice()
     .sort((a, b) => a.as_of.localeCompare(b.as_of) || a.id.localeCompare(b.id));
-  const named = snapshots.filter((snapshot) => snapshot.members_complete).at(-1) ?? null;
-  const latest = snapshots.at(-1) ?? null;
-  const byDate = new Map<string, ListSnapshot>();
-  for (const snapshot of snapshots) {
-    if (!snapshot.members_complete) byDate.set(etDate(snapshot.as_of), snapshot);
-  }
-  const days: SizeDay[] = [...byDate.entries()].map(([date, snapshot]) => ({
-    date,
-    memberCount: snapshot.member_count,
-    asOf: snapshot.as_of,
-    status: snapshot.status,
-    membersComplete: false,
-  }));
+  const allPoints = pointsFor(snapshots, "all");
+  const aiPoints = pointsFor(snapshots, "ai");
   const seen = new Map<string, { first: string; last: string }>();
   for (const snapshot of snapshots) {
     if (!snapshot.members_complete) continue;
@@ -96,15 +96,17 @@ export function listModel(dataset: Dataset): ListModel {
   const accounts = dataset.accounts
     .map((account) => toRow(account, seen.get(account.handle.toLowerCase()), removedAt.get(account.handle.toLowerCase()) ?? null))
     .sort((a, b) => (b.aiFlags ?? -1) - (a.aiFlags ?? -1) || a.handle.localeCompare(b.handle));
+  const spamOnly = accounts.filter((account) => account.aiFlags === 0).length;
   return {
     name: list?.name ?? "Public list",
     url: list?.url ?? "",
     description: list?.description ?? "",
-    widerFlagged: numberOrNull(list?.wider_flagged_total),
-    widerSpamOnly: numberOrNull(list?.wider_spam_only),
-    named,
-    latest,
-    days,
+    flagRule: list?.flag_rule ?? null,
+    allPoints,
+    aiPoints,
+    latestAll: allPoints.at(-1)?.value ?? null,
+    latestAi: aiPoints.at(-1)?.value ?? null,
+    spamOnly: accounts.length > 0 ? spamOnly : numberOrNull(list?.wider_spam_only),
     changes,
     accounts,
   };
@@ -117,6 +119,7 @@ function toRow(
 ): AccountRow {
   return {
     handle: account.handle,
+    sourceId: account.source_id ?? null,
     displayName: account.display_name ?? null,
     followers: numberOrNull(account.followers),
     following: numberOrNull(account.following),
@@ -125,6 +128,7 @@ function toRow(
     spamFlags: numberOrNull(account.spam_flags),
     sampled: numberOrNull(account.sampled),
     aiPeak: numberOrNull(account.ai_peak),
+    spamPeak: numberOrNull(account.spam_peak),
     firstSeen: seen?.first ?? null,
     lastSeen: seen?.last ?? null,
     removedAt,

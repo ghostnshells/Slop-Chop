@@ -4,28 +4,34 @@ import { describe, expect, it } from "vitest";
 import { App } from "./App";
 
 describe("public list", () => {
-  it("shows the named file, the later reported size, and named list changes", async () => {
+  it("shows the full list, both size series, and the AI filter", async () => {
     const user = userEvent.setup({ delay: null });
     render(<App />);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/AI slop posters on the list/i);
-    expect(screen.getByRole("article", { name: "Accounts in the named file" })).toHaveTextContent("773");
-    expect(screen.getByRole("article", { name: "Latest reported list size" })).toHaveTextContent("785");
-    expect(screen.getByRole("article", { name: "Named accounts who left the list" })).toHaveTextContent("2");
-    expect(screen.getByRole("article", { name: "Spam-only accounts in the wider public file" })).toHaveTextContent(
-      "1,996",
-    );
-    expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@devvrathans");
-    expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@stefano_caioni");
-    expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("list change");
-    expect(screen.getByRole("button", { name: /December 3, 2026, 785 accounts reported/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2,808");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/accounts on the full list/i);
+    expect(screen.getByRole("article", { name: "AI-flagged accounts" })).toHaveTextContent("785");
+    expect(screen.getByRole("article", { name: "Spam-only accounts" })).toHaveTextContent("2,023");
+    expect(screen.getByText(/Flags are sampled signals, not proof/)).toBeInTheDocument();
 
-    await user.type(screen.getByRole("searchbox"), "devvrathans");
-    expect(screen.getByRole("link", { name: "@devvrathans" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: /Left / })).toBeInTheDocument();
+    const full = screen.getByRole("list", { name: "Full list observations" });
+    expect(full).toHaveTextContent("November 8, 2026: 2,769");
+    expect(full).toHaveTextContent("December 3, 2026: 2,808");
+    expect(screen.getAllByText(/not tracked daily/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Nov 7 has no observation/)).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-series="all"]')).toHaveLength(2);
+    expect(document.querySelectorAll('polyline[data-series="ai"]')).toHaveLength(1);
+    expect(document.querySelector('polyline[data-series="all"]')).toBeNull();
+    expect(document.querySelectorAll('[data-series="ai-point"]')).toHaveLength(28);
+
+    expect(screen.getByText(/Showing 40 of 2,808/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "AI-flagged" }));
+    expect(screen.getByText(/Showing 40 of 785/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Spam-only" }));
+    expect(screen.getByText(/Showing 40 of 2,023/)).toBeInTheDocument();
+
+    expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@grok");
+    expect(screen.getByRole("region", { name: "List changes" })).toHaveTextContent("@devvrathans");
 
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/ghostnshells/i);

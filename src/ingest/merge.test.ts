@@ -5,7 +5,7 @@ import { IngestError, emptyDataset, mergeDataset } from "./merge";
 
 function inbox(exportId: string, count: number): InboxExport {
   return {
-    schema_version: "2.0.0",
+    schema_version: "2.1.0",
     export_id: exportId,
     exported_at: "2026-11-08T19:01:38.305Z",
     exported_by: "test",
@@ -19,8 +19,9 @@ function inbox(exportId: string, count: number): InboxExport {
     },
     snapshots: [
       {
-        id: "list-snapshot:example-list:2026-11-08T19:01:38.305Z",
+        id: "list-snapshot:example-list:2026-11-08T19:01:38.305Z:all",
         list_id: "example-list",
+        series: "all",
         as_of: "2026-11-08T19:01:38.305Z",
         status: "complete",
         member_count: count,
@@ -62,8 +63,9 @@ describe("idempotent list ingest", () => {
       ...inbox("2026-11-20t0713z-test", 1),
       changes: [
         {
-          id: "list-change:example-list:removed:example_name",
+          id: "list-change:example-list:ai:removed:example_name",
           list_id: "example-list",
+          series: "ai",
           as_of: "2026-11-20T07:13:59-05:00",
           action: "removed",
           handle: "example_name",

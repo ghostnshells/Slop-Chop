@@ -1,9 +1,10 @@
-export const SCHEMA_VERSION = "2.0.0" as const;
+export const SCHEMA_VERSION = "2.1.0" as const;
 export const DATASET_ID = "slop-chop.public-lists" as const;
 export const LIST_TIMEZONE = "America/New_York" as const;
 
 export type SnapshotStatus = "complete" | "partial";
-export type ChangeAction = "added" | "removed" | "count";
+export type ChangeAction = "added" | "removed" | "count" | "updated";
+export type ListSeries = "all" | "ai";
 export type CollectionName = "lists" | "snapshots" | "changes" | "accounts";
 
 export interface ListDefinition {
@@ -11,6 +12,7 @@ export interface ListDefinition {
   name: string;
   url: string;
   description: string;
+  flag_rule?: string | null;
   wider_flagged_total?: number | null;
   wider_spam_only?: number | null;
   wider_as_of?: string | null;
@@ -19,6 +21,7 @@ export interface ListDefinition {
 export interface ListSnapshot {
   id: string;
   list_id: string;
+  series: ListSeries;
   as_of: string;
   status: SnapshotStatus;
   member_count: number;
@@ -32,9 +35,11 @@ export interface ListSnapshot {
 export interface ListChange {
   id: string;
   list_id: string;
+  series: ListSeries;
   as_of: string;
   action: ChangeAction;
   handle?: string | null;
+  source_id?: string | null;
   member_count_after?: number | null;
   provenance: string;
   notes: string;
@@ -43,6 +48,7 @@ export interface ListChange {
 export interface Account {
   id: string;
   handle: string;
+  source_id?: string | null;
   display_name?: string | null;
   followers?: number | null;
   following?: number | null;

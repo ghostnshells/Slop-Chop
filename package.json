@@ -16,6 +16,7 @@
     "ingest": "tsx scripts/ingest.ts",
     "data:refresh": "tsx scripts/data-refresh.ts",
     "clankwall:ingest": "tsx scripts/clankwall-ingest.ts",
+    "list:import": "tsx scripts/import-clankwall-export.ts",
     "clankwall:refresh": "tsx scripts/clankwall-refresh.ts"
   },
   "dependencies": {
