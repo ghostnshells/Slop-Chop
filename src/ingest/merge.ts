@@ -74,10 +74,10 @@ function upsert<T extends RecordItem>(
 
 export function emptyDataset(now = new Date()): Dataset {
   return {
-    schema_version: "2.0.0",
+    schema_version: "2.1.0",
     dataset_id: "slop-chop.public-lists",
     updated_at: now.toISOString(),
-    compiler: { name: "slop-chop-ingest", version: "2.0.0" },
+    compiler: { name: "slop-chop-ingest", version: "2.1.0" },
     provenance: {
       summary: "Public list snapshots.",
       sources: [],
@@ -128,7 +128,7 @@ export function mergeDataset(dataset: Dataset, inbox: InboxExport, now = new Dat
   const next: Dataset = {
     ...dataset,
     updated_at: changed ? at : dataset.updated_at,
-    compiler: changed ? { name: "slop-chop-ingest", version: "2.0.0" } : dataset.compiler,
+    compiler: changed ? { name: "slop-chop-ingest", version: "2.1.0" } : dataset.compiler,
     provenance: {
       summary: "Public list snapshots and named list changes.",
       sources: [...sources].sort(),

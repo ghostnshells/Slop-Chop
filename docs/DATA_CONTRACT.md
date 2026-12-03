@@ -1,63 +1,38 @@
 # Data contract
 
-Schema version **2.0.0**. Canonical file: `data/dataset.json`. JSON Schema: `data/schema/v2.schema.json`. Worked shape: `data/examples/list-snapshot.example.json` (do not ingest that file).
+Schema version **2.1.0**. Canonical file: `data/dataset.json`. JSON Schema: `data/schema/v2.schema.json`. Worked shape: `data/examples/list-snapshot.example.json` (do not ingest that file).
 
-The UI reads the dataset at build time. Changing data does not require an edit under `src/`.
+The primary list is the full public Clankwall feed (`flag=all`). `flag=ai` is the subset with `ai_flags` above 0. Each snapshot's `series` is `all` or `ai`. A missing day is left out. Do not invent a size for a day that was not read.
 
-## What to export
+## Daily export
 
-```text
-data/inbox/<export_id>.json
-```
-
-```json
-{
-  "schema_version": "2.0.0",
-  "export_id": "2026-11-08t1901z-clankwall-ai",
-  "exported_at": "2026-11-08T19:01:38.305Z",
-  "exported_by": "clankwall-public",
-  "source": "clankwall-public",
-  "provenance": "One sentence naming the public list file.",
-  "list": {
-    "id": "clankwall-ai",
-    "name": "Clankwall AI-flagged",
-    "url": "https://clankwall.vogel.dev/api/accounts?flag=ai",
-    "description": "Accounts with at least one AI flag on the public feed."
-  },
-  "snapshots": [],
-  "changes": [],
-  "accounts": []
-}
-```
-
-The export must contain at least one snapshot, change, or account. Reuse a snapshot id or change id to correct that row. The same export id with the same body is a no-op. The same export id with a different body is rejected.
-
-## One list snapshot
+Save this file as `data/inbox/<export_id>.json`, or pass a Clankwall history bundle to `npm run list:import -- <file.json>`.
 
 | Field | Meaning |
 | --- | --- |
-| `id` | `list-snapshot:` plus the list id plus a stable token, usually `as_of` or the source snapshot id. |
-| `as_of` | When this size or membership was observed. |
-| `member_count` | Accounts on the list at `as_of`. |
-| `members_complete` | True only when `handles` names every account in `member_count`. |
-| `handles` | Empty when the row is a size with no names. |
-| `source_snapshot` | Optional public snapshot id. |
-| `notes` | What the row does and does not know. |
+| `schema_version` | `2.1.0` |
+| `export_id` | Stable file id. The same id and body is a no-op. A different body needs a new id. |
+| `exported_at` | When the export was written. |
+| `exported_by` | Short name of the exporter. |
+| `source` | `clankwall-public` for the live feed. |
+| `provenance` | One sentence naming the read. |
+| `list.id` | `clankwall` |
+| `list.url` | `https://clankwall.vogel.dev/api/accounts?flag=all` |
+| `list.flag_rule` | The published flag sentence, including that flags are sampled signals, not proof. |
+| `snapshots[]` | One row for `series: "all"` and one for `series: "ai"` when that series was read. |
+| `snapshots[].id` | `list-snapshot:clankwall:<as_of>:<series>` |
+| `snapshots[].as_of` | When the size was observed. |
+| `snapshots[].member_count` | Published total for that series. |
+| `snapshots[].members_complete` | True only when `handles` names every account in the count. |
+| `snapshots[].source_snapshot` | Public snapshot hash when the feed returned one. |
+| `changes[]` | `added` or `removed` rows for named accounts on `all` or `ai`, plus `updated` when a stored metric changes and `count` when a series changes size without names. |
+| `changes[].id` | `list-change:clankwall:<series>:<action>:<handle or as_of>` |
+| `accounts[]` | Accounts to insert or replace. Include `source_id`, `handle`, `spam_flags`, `ai_flags`, `sampled`, `spam_peak`, and `ai_peak`. |
 
-## One account
-
-| Field | Meaning |
-| --- | --- |
-| `id` | `account:` plus the lowercase handle. |
-| `handle` | Public username. |
-| `display_name`, `followers`, `following`, `lifetime_posts` | Optional public profile counters. Omit them when the file does not have them. |
-| `ai_flags`, `spam_flags`, `sampled`, `ai_peak`, `spam_peak` | Optional flag metrics from the public feed. |
-
-A named removal is a `changes` row with `action: "removed"` and a handle. A size change that does not name anyone uses `action: "count"` and no handle. Those are list changes.
-
-## Rebuild
+A count-only day leaves `handles` empty and `members_complete` false. Reuse a snapshot id to correct that observation.
 
 ```bash
+npm run list:import -- path/to/export.json
 npm run ingest
-npm run ingest -- --check
+npm run validate && npm test && npm run lint && npm run ingest -- --check && npm run build
 ```

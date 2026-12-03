@@ -1,39 +1,79 @@
 {
-  "schema_version": "2.0.0",
-  "export_id": "2026-11-08t1901z-example",
-  "exported_at": "2026-11-08T19:01:38.305Z",
+  "schema_version": "2.1.0",
+  "export_id": "2026-12-04t1200z-daily-example",
+  "exported_at": "2026-12-04T12:00:00Z",
   "exported_by": "example",
   "source": "example-only",
-  "provenance": "Example list snapshot. Not a live observation and not ingested.",
+  "provenance": "Example daily list export. Not a live observation and not ingested.",
   "list": {
-    "id": "example-list",
-    "name": "Example AI-flagged list",
-    "url": "https://example.invalid/list",
-    "description": "A tiny example of one named list snapshot."
+    "id": "clankwall",
+    "name": "Clankwall public list",
+    "url": "https://clankwall.vogel.dev/api/accounts?flag=all",
+    "description": "Example of one daily read of the full list and the AI-flagged subset.",
+    "flag_rule": "spam_flags and ai_flags count sampled replies scoring above 0.60; ai_flags also need an AI-style rating note. Flags are signals, not proof."
   },
   "snapshots": [
     {
-      "id": "list-snapshot:example-list:aaaaaaaaaaaaaaaa",
-      "list_id": "example-list",
-      "as_of": "2026-11-08T19:01:38.305Z",
+      "id": "list-snapshot:clankwall:2026-12-04T12:00:00Z:all",
+      "list_id": "clankwall",
+      "series": "all",
+      "as_of": "2026-12-04T12:00:00Z",
+      "status": "complete",
+      "member_count": 2,
+      "members_complete": true,
+      "handles": ["example_name", "spam_only_name"],
+      "source_snapshot": "aaaaaaaaaaaaaaaa",
+      "provenance": "Example full-list size and names for one day.",
+      "notes": "Two accounts are named. One has an AI flag and one does not."
+    },
+    {
+      "id": "list-snapshot:clankwall:2026-12-04T12:00:00Z:ai",
+      "list_id": "clankwall",
+      "series": "ai",
+      "as_of": "2026-12-04T12:00:00Z",
       "status": "complete",
       "member_count": 1,
       "members_complete": true,
       "handles": ["example_name"],
-      "source_snapshot": "aaaaaaaaaaaaaaaa",
-      "provenance": "Example snapshot with one named account.",
-      "notes": "One account is named. A later count-only row would leave handles empty."
+      "source_snapshot": "bbbbbbbbbbbbbbbb",
+      "provenance": "Example AI-flagged subset for the same day.",
+      "notes": "One account has ai_flags above 0."
+    }
+  ],
+  "changes": [
+    {
+      "id": "list-change:clankwall:ai:removed:former_name",
+      "list_id": "clankwall",
+      "series": "ai",
+      "as_of": "2026-12-04T12:00:00Z",
+      "action": "removed",
+      "handle": "former_name",
+      "source_id": "100",
+      "member_count_after": 1,
+      "provenance": "Example named departure from the AI-flagged subset.",
+      "notes": "@former_name left the AI-flagged subset. This is a list change."
     }
   ],
   "accounts": [
     {
       "id": "account:example_name",
       "handle": "example_name",
+      "source_id": "200",
       "ai_flags": 1,
-      "spam_flags": 0,
-      "sampled": 2,
+      "spam_flags": 2,
+      "sampled": 3,
       "ai_peak": 0.8,
-      "spam_peak": 0
+      "spam_peak": 0.7
+    },
+    {
+      "id": "account:spam_only_name",
+      "handle": "spam_only_name",
+      "source_id": "201",
+      "ai_flags": 0,
+      "spam_flags": 4,
+      "sampled": 4,
+      "ai_peak": null,
+      "spam_peak": 0.9
     }
   ]
 }

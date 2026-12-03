@@ -77,7 +77,7 @@ function snapshotIssues(snapshot: ListSnapshot, accounts: Map<string, Account> |
 
 function changeIssues(change: ListChange): SchemaIssue[] {
   const issues: SchemaIssue[] = [];
-  const named = change.action === "added" || change.action === "removed";
+  const named = change.action === "added" || change.action === "removed" || change.action === "updated";
   if (named && !change.handle) {
     issues.push({ path: `/changes/${change.id}`, message: `${change.action} requires a handle` });
   }

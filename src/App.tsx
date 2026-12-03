@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import rawDefault from "../data/dataset.json";
-import { formatAsOf, formatCount, formatDay } from "./lib/format";
-import { etDate, listModel } from "./lib/lists";
+import { formatAsOf, formatCount } from "./lib/format";
+import { listModel } from "./lib/lists";
 import type { Dataset } from "./lib/types";
 import { validateDataset } from "./schema/validate";
 import { AccountTable } from "./components/AccountTable";
@@ -28,10 +28,9 @@ export function App({ raw = rawDefault }: { raw?: unknown }) {
 
 function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
   const model = useMemo(() => listModel(dataset), [dataset]);
-  const namedCount = model.named?.member_count ?? 0;
-  const latestCount = model.latest?.member_count ?? namedCount;
-  const removals = model.changes.filter((change) => change.action === "removed");
-  const top = model.accounts.filter((account) => account.removedAt == null).slice(0, 8);
+  const latestCount = model.latestAll ?? 0;
+  const aiCount = model.latestAi ?? 0;
+  const top = model.accounts.filter((account) => (account.aiFlags ?? 0) > 0).slice(0, 8);
 
   function download() {
     const blob = new Blob([JSON.stringify(raw, null, 2)], { type: "application/json" });
@@ -71,51 +70,36 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
       <main id="content" className="shell">
         <section className="hero" id="list" aria-labelledby="page-title">
           <div className="hero-head">
-            <p className="kicker">Public AI-flagged list</p>
+            <p className="kicker">Public Clankwall list</p>
             <h1 id="page-title">
               <span className="hero-value">{formatCount(latestCount)}</span>
-              <span className="hero-label">AI slop posters on the list</span>
+              <span className="hero-label">accounts on the full list</span>
             </h1>
             <p className="hero-sub">
-              {model.latest
-                ? `Latest reported size ${formatAsOf(model.latest.as_of)}`
-                : "No list size yet"}
-              {model.named ? (
-                <>
-                  {" · "}
-                  <span className="tag tag-teal">
-                    Named file {formatDay(etDate(model.named.as_of))} · {formatCount(namedCount)}
-                  </span>
-                </>
-              ) : null}
+              {formatCount(aiCount)} AI-flagged · {formatCount(model.spamOnly ?? 0)} spam-only. Flags are sampled
+              signals, not proof.
             </p>
           </div>
           <div className="stats" aria-label="List counts" role="group">
-            <article className="stat" aria-label="Accounts in the named file">
-              <p className="stat-label">Named file</p>
-              <p className="stat-value">{formatCount(namedCount)}</p>
-              <p className="stat-detail">
-                {model.named ? formatAsOf(model.named.as_of) : "—"}
-              </p>
-            </article>
-            <article className="stat" aria-label="Latest reported list size">
-              <p className="stat-label">Latest size</p>
+            <article className="stat" aria-label="Accounts on the full list">
+              <p className="stat-label">Full list</p>
               <p className="stat-value">{formatCount(latestCount)}</p>
-              <p className="stat-detail">
-                {model.latest ? formatAsOf(model.latest.as_of) : "—"}
-              </p>
+              <p className="stat-detail">flag=all</p>
             </article>
-            <article className="stat" aria-label="Named accounts who left the list">
-              <p className="stat-label">Left the list</p>
-              <p className="stat-value">{formatCount(removals.length)}</p>
-              <p className="stat-detail">Named list changes only</p>
+            <article className="stat" aria-label="AI-flagged accounts">
+              <p className="stat-label">AI-flagged</p>
+              <p className="stat-value">{formatCount(aiCount)}</p>
+              <p className="stat-detail">ai_flags above 0</p>
             </article>
-            <article className="stat" aria-label="Spam-only accounts in the wider public file">
+            <article className="stat" aria-label="Spam-only accounts">
               <p className="stat-label">Spam-only</p>
-              <p className="stat-value">
-                {model.widerSpamOnly == null ? "—" : formatCount(model.widerSpamOnly)}
-              </p>
-              <p className="stat-detail">Not on this AI-flagged list</p>
+              <p className="stat-value">{formatCount(model.spamOnly ?? 0)}</p>
+              <p className="stat-detail">No AI flag</p>
+            </article>
+            <article className="stat" aria-label="Full list observations">
+              <p className="stat-label">Full-list reads</p>
+              <p className="stat-value">{formatCount(model.allPoints.length)}</p>
+              <p className="stat-detail">Not tracked daily until Dec 3</p>
             </article>
           </div>
         </section>
@@ -123,10 +107,10 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
         <div className="split" id="size">
           <section className="panel" aria-labelledby="size-heading">
             <div className="panel-head">
-              <h2 id="size-heading">Reported list size</h2>
-              <p className="panel-note">Count only, except the named file</p>
+              <h2 id="size-heading">List size</h2>
+              <p className="panel-note">Observed points only</p>
             </div>
-            <ListSizeChart days={model.days} />
+            <ListSizeChart allPoints={model.allPoints} aiPoints={model.aiPoints} />
           </section>
           <section className="panel" aria-labelledby="top-heading">
             <div className="panel-head">
@@ -190,6 +174,7 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
             </summary>
             <ul className="method">
               <li>{model.description}</li>
+              {model.flagRule ? <li>{model.flagRule}</li> : null}
               <li>
                 The named file is the only snapshot that lists accounts. Later rows report a size
                 without naming who changed, except the list changes above.
@@ -222,7 +207,7 @@ function Gallery({ dataset, raw }: { dataset: Dataset; raw: unknown }) {
       <footer className="footer">
         <div className="shell footer-inner">
           <p>
-            {formatCount(namedCount)} named · {formatCount(latestCount)} latest reported size · schema{" "}
+            {formatCount(latestCount)} on the full list · {formatCount(aiCount)} AI-flagged · schema{" "}
             {dataset.schema_version}
           </p>
           <button type="button" className="btn" onClick={download}>
